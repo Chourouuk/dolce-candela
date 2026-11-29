@@ -299,6 +299,8 @@ pipeline {
                             --dry-run=client -o yaml | kubectl apply -f -
 
                         kubectl apply -f k8s/01-configmap.yaml -f k8s/02-postgres.yaml -f k8s/04-ingress.yaml
+                        # La base doit etre prete avant l'API (sinon CrashLoopBackOff au premier deploiement)
+                        kubectl -n $NS rollout status statefulset/db --timeout=180s
 
                         # Manifest de l'API applique avec l'image de ce build (un seul rolling update)
                         sed "s#image: dolce-candela-backend:1#image: $DOCKER_IMAGE:$IMAGE_TAG#" k8s/03-api.yaml \
@@ -314,9 +316,30 @@ pipeline {
                             exit 1
                         fi
 
-                        kubectl -n $NS get pods,svc,ingress -o wide
+                        # Smoke tests a travers le Service ; en cas d'echec -> retour arriere + pipeline rouge
+                        kubectl -n $NS port-forward svc/api 18080:8080 > port-forward.log 2>&1 &
+                        PF_PID=$!
+                        sleep 5
+                        # Pas de "| tee" : sous /bin/sh, le code de sortie serait celui de tee (toujours 0)
+                        SMOKE_OK=1
+                        bash scripts/smoke-test.sh http://localhost:18080 > smoke-report.txt 2>&1 || SMOKE_OK=0
+                        kill $PF_PID || true
+                        cat smoke-report.txt
+                        if [ "$SMOKE_OK" -ne 1 ]; then
+                            echo "Smoke tests en echec : retour arriere automatique"
+                            kubectl -n $NS rollout undo deployment/api
+                            kubectl -n $NS rollout status deployment/api --timeout=240s || true
+                            exit 1
+                        fi
+
+                        kubectl -n $NS get pods,svc,ingress -o wide | tee k8s-status.txt
                         kubectl -n $NS rollout history deployment/api
                     '''
+                }
+            }
+            post {
+                always {
+                    archiveArtifacts artifacts: 'smoke-report.txt, k8s-status.txt', allowEmptyArchive: true
                 }
             }
         }
