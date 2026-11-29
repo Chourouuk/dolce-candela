@@ -4,13 +4,30 @@
   Regle d'equipe : une exception n'est ajoutee que si elle est justifiee
   (faux positif, ou composant non expose) et validee par les trois membres.
   Chaque entree indique : le CVE, la raison, la personne qui valide, une date de revue.
-  Voir security/README.md.
+  Voir security/README.md (et .trivyignore pour les memes CVE cote Trivy).
 -->
 <suppressions xmlns="https://jeremylong.github.io/DependencyCheck/dependency-suppression.1.3.xsd">
-    <!-- Exemple (a recopier si besoin) :
-    <suppress until="2027-03-01Z">
-        <notes>Faux positif : ... Valide par Elaa, Chourouk, Ahlem le 2026-11-29.</notes>
-        <cve>CVE-0000-00000</cve>
+
+    <suppress until="2027-01-31Z">
+        <notes>
+            CVE-2026-47884 (CRITICAL) - spring-webmvc : RCE via XsltView.
+            Non exploitable : l'API REST n'utilise aucune vue XSLT (aucune XsltView dans le code).
+            Correctif uniquement en Spring Framework 7 (montee de version majeure, hors perimetre).
+            Valide par Elaa, Chourouk, Ahlem le 2026-11-29.
+        </notes>
+        <packageUrl regex="true">^pkg:maven/org\.springframework/spring-webmvc@.*$</packageUrl>
+        <cve>CVE-2026-47884</cve>
     </suppress>
-    -->
+
+    <suppress until="2027-01-31Z">
+        <notes>
+            CVE-2026-47890 (CRITICAL) - spring-webmvc : corruption de flux SSE avec des vues.
+            Non exploitable : l'API ne produit aucun flux Server-Sent Events (aucun SseEmitter).
+            Correctif uniquement en Spring Framework 7.
+            Valide par Elaa, Chourouk, Ahlem le 2026-11-29.
+        </notes>
+        <packageUrl regex="true">^pkg:maven/org\.springframework/spring-webmvc@.*$</packageUrl>
+        <cve>CVE-2026-47890</cve>
+    </suppress>
+
 </suppressions>
