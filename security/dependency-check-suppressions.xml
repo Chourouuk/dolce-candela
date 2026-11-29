@@ -180,4 +180,45 @@
         <cve>CVE-2026-41707</cve>
     </suppress>
 
+    <!-- ===== swagger-ui (DOMPurify embarque) : correctif DOMPurify 3.4.17 pas encore livre dans swagger-ui ===== -->
+    <suppress until="2026-12-31Z">
+        <notes>
+            CVE-2026-116803 (10.0) - DOMPurify &lt; 3.4.17 : XSS si sanitize() est appele avec un hook IN_PLACE
+            qui retire des noeuds, sur du HTML controle par un attaquant (interaction utilisateur requise).
+            Non exploitable ici : DOMPurify n'est utilise que par Swagger UI, qui affiche la documentation OpenAPI
+            generee depuis notre propre code (aucun contenu fourni par un utilisateur). Swagger UI est un outil de
+            developpement, desactivable en production (SWAGGER_ENABLED=false).
+            Correctif : DOMPurify 3.4.17, pas encore embarque dans swagger-ui 5.32.14 (springdoc 2.9.1).
+            Action corrective prevue : monter springdoc des qu'une version embarque DOMPurify >= 3.4.17.
+            Valide par Elaa, Chourouk, Ahlem le 2026-11-29.
+        </notes>
+        <packageUrl regex="true">^pkg:javascript/DOMPurify@3\.4\..*$</packageUrl>
+        <cve>CVE-2026-116803</cve>
+    </suppress>
+    <suppress until="2026-12-31Z">
+        <notes>
+            CVE-2026-116804 (10.0) - DOMPurify 3.4.4 a 3.4.16 : contournement en mode RETURN_DOM / RETURN_DOM_FRAGMENT /
+            IN_PLACE, avec un rendu dans des shadow roots puis un moteur de templates (interaction utilisateur requise).
+            Non exploitable ici : Swagger UI n'affiche que notre propre documentation OpenAPI, aucun contenu utilisateur ;
+            outil de developpement desactivable en production (SWAGGER_ENABLED=false).
+            Correctif : DOMPurify 3.4.17, pas encore embarque dans swagger-ui 5.32.14 (springdoc 2.9.1).
+            Action corrective prevue : monter springdoc des qu'une version embarque DOMPurify >= 3.4.17.
+            Valide par Elaa, Chourouk, Ahlem le 2026-11-29.
+        </notes>
+        <packageUrl regex="true">^pkg:javascript/DOMPurify@3\.4\..*$</packageUrl>
+        <cve>CVE-2026-116804</cve>
+    </suppress>
+
+    <!-- ===== Faux positif ===== -->
+    <suppress until="2027-01-31Z">
+        <notes>
+            CVE-2026-34479 - FAUX POSITIF : la faille concerne log4j-core / log4j-1.2-api (XmlLayout Log4j 1).
+            Le projet n'embarque que log4j-api (pont de journalisation de Spring Boot vers Logback) :
+            ni log4j-core, ni log4j-1.2-api, ni XmlLayout.
+            Valide par Elaa, Chourouk, Ahlem le 2026-11-29.
+        </notes>
+        <packageUrl regex="true">^pkg:maven/org\.apache\.logging\.log4j/log4j-api@.*$</packageUrl>
+        <cve>CVE-2026-34479</cve>
+    </suppress>
+
 </suppressions>
