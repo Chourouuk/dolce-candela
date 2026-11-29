@@ -33,4 +33,12 @@ spec:
                 name: api
                 port:
                   number: 8080
+          # Metriques Prometheus (scrapees par monitoring/ via l'Ingress)
+          - path: /actuator/prometheus
+            pathType: Exact
+            backend:
+              service:
+                name: api
+                port:
+                  number: 8080
           # Le frontend sera ajouté ici sur "/" quand il sera conteneurisé

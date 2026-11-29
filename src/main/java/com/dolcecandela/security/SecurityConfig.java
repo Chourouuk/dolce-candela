@@ -54,7 +54,7 @@ public class SecurityConfig {
                         // Public : fichiers images
                         .requestMatchers(HttpMethod.GET, "/uploads/**", "/images/**").permitAll()
                         // Supervision et documentation
-                        .requestMatchers("/actuator/health/**", "/actuator/info").permitAll()
+                        .requestMatchers("/actuator/health/**", "/actuator/info", "/actuator/prometheus").permitAll()
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         .requestMatchers("/error").permitAll()
                         // Espace administrateur
