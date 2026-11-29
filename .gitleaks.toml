@@ -1,0 +1,16 @@
+# Configuration Gitleaks du projet Dolce Candela
+# On garde TOUTES les regles par defaut de Gitleaks, et on declare uniquement
+# les exceptions justifiees (valeurs factices, jamais utilisees en production).
+# Toute nouvelle exception doit etre documentee dans security/README.md et validee par l'equipe.
+
+title = "Dolce Candela - Gitleaks"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Valeurs factices : modele .env.example et donnees des tests automatises"
+paths = [
+    '''^\.env\.example$''',
+    '''^src/test/''',
+]
