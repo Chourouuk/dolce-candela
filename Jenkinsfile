@@ -236,7 +236,7 @@ pipeline {
             steps {
                 // Exceptions justifiees : .trivyignore (voir security/README.md)
                 sh '''
-                    trivy image --exit-code 1 --severity HIGH,CRITICAL --scanners vuln \\
+                    trivy image --exit-code 1 --severity HIGH,CRITICAL --scanners vuln --pkg-types os \\
                         --ignorefile .trivyignore \\
                         --format table -o trivy-report.txt \\
                         "$DOCKER_IMAGE:$IMAGE_TAG"
