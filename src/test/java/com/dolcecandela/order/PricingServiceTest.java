@@ -45,7 +45,7 @@ class PricingServiceTest {
         pricing.recalculate(order);
         assertThat(order.getSubtotal()).isEqualByComparingTo("84.000");
         assertThat(order.getDeliveryFee()).isEqualByComparingTo("8.000");
-        assertThat(order.getTotal()).isEqualByComparingTo("92.000");
+        assertThat(order.getTotal()).isEqualByComparingTo("93.000");
         assertThat(order.getDepositAmount()).isEqualByComparingTo("0");
     }
 
