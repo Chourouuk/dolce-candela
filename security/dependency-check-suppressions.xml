@@ -217,7 +217,7 @@
             ni log4j-core, ni log4j-1.2-api, ni XmlLayout.
             Valide par Elaa, Chourouk, Ahlem le 2026-11-29.
         </notes>
-        <packageUrl regex="true">^pkg:maven/org\.apache\.logging\.log4j/log4j-api@.*$</packageUrl>
+        <packageUrl regex="true">^pkg:maven/org\.apache\.logging\.log4j/log4j-(api|to-slf4j)@.*$</packageUrl>
         <cve>CVE-2026-34479</cve>
     </suppress>
 
