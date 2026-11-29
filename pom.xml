@@ -27,6 +27,7 @@
         <spring-data-bom.version>2025.0.12</spring-data-bom.version>
         <micrometer.version>1.15.12</micrometer.version>
         <postgresql.version>42.7.12</postgresql.version>
+        <spring-security.version>6.5.11</spring-security.version>
         <!-- -DskipUTs=true : saute uniquement les tests unitaires (utilisé par le stage "Tests d'intégration" de Jenkins) -->
         <skipUTs>false</skipUTs>
         <!-- Pour SonarQube plus tard -->
