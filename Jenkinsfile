@@ -1,0 +1,240 @@
+// =====================================================================
+//  Dolce Candela - Pipeline CI/CD DevSecOps (Jenkins Multibranch)
+//
+//  Comportement selon la branche :
+//    feature/*, PR       -> stages 1 a 7   (controle rapide : secrets, build, tests, couverture)
+//    develop             -> stages 1 a 11  (+ SonarQube, Quality Gate, OWASP, Nexus snapshots)
+//    main ou tag Git     -> stages 1 a 15  (+ Nexus releases, images Docker, Trivy, Docker Hub, Kubernetes)
+//
+//  Toute etape bloquante en echec arrete le pipeline : les etapes suivantes ne s'executent pas.
+//  Responsables : stages 1-4 et 8-11 Elaa | stages 5-7 Chourouk | stages 12-15 Ahlem
+// =====================================================================
+
+// Fonctionne avec un agent Jenkins Linux (sh) ou Windows (bat)
+def mvn(String args) {
+    if (isUnix()) {
+        sh "chmod +x mvnw && ./mvnw -B -ntp ${args}"
+    } else {
+        bat "mvnw.cmd -B -ntp ${args}"
+    }
+}
+
+pipeline {
+    agent any
+
+    options {
+        buildDiscarder(logRotator(numToKeepStr: '15'))
+        // 60 min : le tout premier scan OWASP telecharge la base NVD (long), les suivants sont rapides
+        timeout(time: 60, unit: 'MINUTES')
+        disableConcurrentBuilds()
+    }
+
+    environment {
+        // Nexus tourne dans Docker sur la VM : port 8082 (les consignes supposent 8081, a annoncer au jury)
+        NEXUS_URL       = 'http://localhost:8082'
+        NEXUS_RELEASES  = 'dolce-maven-releases'
+        NEXUS_SNAPSHOTS = 'dolce-maven-snapshots'
+
+        // Image Docker publiee sur le compte d'Ahlem (stages 12 a 15)
+        DOCKER_IMAGE    = 'saklyahlem/dolce-candela-backend'
+    }
+
+    stages {
+
+        // ---------- 1. Checkout (Elaa) ----------
+        stage('1. Checkout') {
+            steps {
+                checkout scm
+                script {
+                    env.SHORT_COMMIT = env.GIT_COMMIT ? env.GIT_COMMIT.take(7) : 'local'
+                }
+            }
+        }
+
+        // ---------- 2. Secret scan (Elaa) : bloquant si un secret est detecte ----------
+        stage('2. Secret scan (Gitleaks)') {
+            steps {
+                // Analyse tout l'historique Git de la branche. --redact : le secret n'apparait jamais dans les logs.
+                // Les exceptions justifiees sont dans .gitleaks.toml (voir security/README.md).
+                sh '''
+                    gitleaks git --config .gitleaks.toml --redact --no-banner \
+                        --report-format json --report-path gitleaks-report.json \
+                        --exit-code 1 .
+                '''
+            }
+            post {
+                always {
+                    archiveArtifacts artifacts: 'gitleaks-report.json', allowEmptyArchive: true
+                }
+            }
+        }
+
+        // ---------- 3. Version identifiable (Elaa) : 1.0.<build> ----------
+        stage('3. Version') {
+            steps {
+                script {
+                    def isRelease = (env.BRANCH_NAME == 'main' || env.TAG_NAME)
+                    // main / tag -> version finale (Nexus releases) ; autres branches -> SNAPSHOT (Nexus snapshots)
+                    env.APP_VERSION = isRelease ? "1.0.${env.BUILD_NUMBER}" : "1.0.${env.BUILD_NUMBER}-SNAPSHOT"
+                    // Tag d'image Docker : main-12, develop-7... (le "/" des branches feature/* est remplace)
+                    env.IMAGE_TAG   = "${env.BRANCH_NAME.replaceAll('[^A-Za-z0-9_.-]', '-')}-${env.BUILD_NUMBER}"
+                    currentBuild.displayName = "#${env.BUILD_NUMBER} - ${env.BRANCH_NAME} - ${env.APP_VERSION} - ${env.SHORT_COMMIT}"
+                }
+                mvn "org.codehaus.mojo:versions-maven-plugin:2.18.0:set -DnewVersion=${env.APP_VERSION} -DgenerateBackupPoms=false"
+                echo "Version de l'application : ${env.APP_VERSION} (commit ${env.SHORT_COMMIT})"
+            }
+        }
+
+        // ---------- 4. Build (Elaa) ----------
+        stage('4. Build') {
+            steps {
+                mvn 'clean compile'
+            }
+        }
+
+        // ---------- 5. Tests unitaires (Chourouk) ----------
+        stage('5. Tests unitaires') {
+            steps {
+                mvn 'test'
+            }
+            post {
+                always {
+                    junit testResults: 'target/surefire-reports/TEST-*.xml', allowEmptyResults: false
+                }
+            }
+        }
+
+        // ---------- 6. Tests d'integration (Chourouk) ----------
+        stage("6. Tests d'integration") {
+            steps {
+                // -DskipUTs=true : les tests unitaires ont deja tourne au stage precedent
+                mvn 'verify -DskipUTs=true'
+            }
+            post {
+                always {
+                    junit testResults: 'target/failsafe-reports/TEST-*.xml', allowEmptyResults: false
+                }
+            }
+        }
+
+        // ---------- 7. Couverture (Chourouk) : le seuil est controle par le Quality Gate ----------
+        stage('7. Couverture (JaCoCo)') {
+            steps {
+                jacoco execPattern: 'target/jacoco.exec',
+                       classPattern: 'target/classes',
+                       sourcePattern: 'src/main/java'
+                archiveArtifacts artifacts: 'target/dolce-candela-backend-*.jar', fingerprint: true
+                archiveArtifacts artifacts: 'target/site/jacoco/**', allowEmptyArchive: true
+            }
+        }
+
+        // ---------- 8. Analyse SonarQube (Elaa) ----------
+        stage('8. Analyse SonarQube') {
+            when { anyOf { branch 'develop'; branch 'main'; buildingTag() } }
+            steps {
+                // "sonarqube" = nom du serveur dans Administrer Jenkins -> System (token : sonarqube-token)
+                withSonarQubeEnv('sonarqube') {
+                    mvn "org.sonarsource.scanner.maven:sonar-maven-plugin:sonar -Dsonar.projectKey=dolce-candela -Dsonar.projectVersion=${env.APP_VERSION}"
+                }
+            }
+        }
+
+        // ---------- 9. Quality Gate (Elaa) : bloquant si "Dolce Gate" echoue ----------
+        stage('9. Quality Gate') {
+            when { anyOf { branch 'develop'; branch 'main'; buildingTag() } }
+            steps {
+                // SonarQube previent Jenkins par son webhook (http://<IP de la VM>:8081/sonarqube-webhook/)
+                timeout(time: 5, unit: 'MINUTES') {
+                    waitForQualityGate abortPipeline: true
+                }
+            }
+        }
+
+        // ---------- 10. Scan des dependances (Elaa) : bloquant si CVSS >= 7 ----------
+        stage('10. Scan des dependances (OWASP)') {
+            when { anyOf { branch 'develop'; branch 'main'; buildingTag() } }
+            steps {
+                withCredentials([string(credentialsId: 'nvd-api-key', variable: 'NVD_API_KEY')]) {
+                    // Exceptions justifiees : security/dependency-check-suppressions.xml (validees par l'equipe)
+                    // OSS Index et l'analyseur .NET sont desactives (compte Sonatype / .NET absents de la VM)
+                    sh '''
+                        chmod +x mvnw
+                        ./mvnw -B -ntp org.owasp:dependency-check-maven:check \
+                            -DnvdApiKey="$NVD_API_KEY" \
+                            -DfailBuildOnCVSS=7 \
+                            -Dformats=HTML,XML \
+                            -DsuppressionFile=security/dependency-check-suppressions.xml \
+                            -DossindexAnalyzerEnabled=false \
+                            -DassemblyAnalyzerEnabled=false
+                    '''
+                }
+            }
+            post {
+                always {
+                    dependencyCheckPublisher pattern: 'target/dependency-check-report.xml'
+                    publishHTML(target: [
+                        reportDir: 'target',
+                        reportFiles: 'dependency-check-report.html',
+                        reportName: 'OWASP Dependency-Check',
+                        keepAll: true,
+                        alwaysLinkToLastBuild: true,
+                        allowMissing: true
+                    ])
+                }
+            }
+        }
+
+        // ---------- 11. Package et publication Nexus (Elaa) ----------
+        stage('11. Publication Nexus') {
+            when { anyOf { branch 'develop'; branch 'main'; buildingTag() } }
+            steps {
+                // settings.xml temporaire : il ne contient AUCUN mot de passe, seulement des references
+                // aux variables d'environnement injectees par withCredentials (Maven lit ${env.X}).
+                writeFile file: 'ci-settings.xml', text: '''<settings>
+  <servers>
+    <server><id>nexus-releases</id><username>${env.NEXUS_USER}</username><password>${env.NEXUS_PASS}</password></server>
+    <server><id>nexus-snapshots</id><username>${env.NEXUS_USER}</username><password>${env.NEXUS_PASS}</password></server>
+  </servers>
+</settings>'''
+                withCredentials([usernamePassword(credentialsId: 'nexus-credentials',
+                                                  usernameVariable: 'NEXUS_USER',
+                                                  passwordVariable: 'NEXUS_PASS')]) {
+                    // SNAPSHOT (develop) -> dolce-maven-snapshots ; version finale (main / tag) -> dolce-maven-releases
+                    mvn "deploy -s ci-settings.xml -DskipUTs=true -DskipITs=true " +
+                        "-DaltReleaseDeploymentRepository=nexus-releases::${env.NEXUS_URL}/repository/${env.NEXUS_RELEASES}/ " +
+                        "-DaltSnapshotDeploymentRepository=nexus-snapshots::${env.NEXUS_URL}/repository/${env.NEXUS_SNAPSHOTS}/"
+                }
+            }
+            post {
+                always {
+                    sh 'rm -f ci-settings.xml'
+                }
+            }
+        }
+
+        // =================================================================
+        //  Stages 12 a 15 : AHLEM (conteneurs, registre, deploiement)
+        //  A ajouter ici, uniquement pour main ou un tag :
+        //      when { anyOf { branch 'main'; buildingTag() } }
+        //
+        //  12. Build image  : docker build -t ${DOCKER_IMAGE}:${IMAGE_TAG} -t ${DOCKER_IMAGE}:latest .
+        //  13. Scan Trivy   : trivy image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed
+        //                     --format table -o trivy-report.txt ${DOCKER_IMAGE}:${IMAGE_TAG}
+        //  14. Docker Hub   : withCredentials usernamePassword 'dockerhub-ahlem'
+        //                     -> docker login --password-stdin, puis docker push des 2 tags
+        //  15. Deploiement  : kubectl apply -f k8s/ ; kubectl -n dolce-candela set image deployment/api
+        //                     api=${DOCKER_IMAGE}:${IMAGE_TAG} ; kubectl rollout status (rollout undo si echec)
+        //
+        //  Variables deja pretes : env.DOCKER_IMAGE, env.IMAGE_TAG, env.APP_VERSION
+        // =================================================================
+    }
+
+    post {
+        success {
+            echo "Pipeline reussi : ${env.APP_VERSION} (${env.BRANCH_NAME})"
+        }
+        failure {
+            echo 'Pipeline en echec : voir le stage en rouge et ses rapports (Gitleaks, tests, Sonar, OWASP).'
+        }
+    }
+}
