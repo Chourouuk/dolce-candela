@@ -37,7 +37,10 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,prometheus
+  metrics:
+    tags:
+      application: dolce-candela-backend
   endpoint:
     health:
       show-details: never
