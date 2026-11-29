@@ -21,7 +21,7 @@ docker compose up --build
 PostgreSQL doit tourner en local, avec une base `dolce_candela`.
 ```bash
 export DB_PASSWORD=... JWT_SECRET=$(openssl rand -base64 48)
-export ADMIN_EMAIL=admin@dolcecandela.tn ADMIN_PASSWORD=MotDePasseAdminSolide1
+export ADMIN_EMAIL=admin@dolcecandela.tn ADMIN_PASSWORD=<mot-de-passe-admin-12-caracteres-min>
 mvnw.cmd spring-boot:run
 ```
 
@@ -140,3 +140,14 @@ Le projet est prêt à être branché sur Jenkins ou GitHub Actions. Étapes rec
 5. **Image** : `docker build`, puis scan Trivy de l'image (blocage si vulnérabilité CRITICAL)
 6. **Déploiement** : push vers un registre, puis `docker compose` sur un VPS ou un cloud
 7. **DAST** : OWASP ZAP baseline sur l'API déployée (Swagger fournit la définition OpenAPI)
+## 7. Ports de la VM de démonstration (dolce-devops)
+
+| Service | Port | Remarque |
+|---|---|---|
+| Jenkins | 8081 | Pipeline officiel |
+| Nexus | 8082 | dolce-maven-releases / dolce-maven-snapshots |
+| API Dolce Candela (docker compose) | 8083 | `API_PORT=8083` dans `.env` |
+| SonarQube | 9000 | Quality Gate « Dolce Gate » |
+| PostgreSQL | 5432 | exposé uniquement sur 127.0.0.1 |
+| Prometheus | 9090 | J4 |
+| Grafana | 3000 | J4 |
