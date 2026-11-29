@@ -1,0 +1,79 @@
+# API Spring Boot : 2 réplicas, mise à jour progressive, sondes, durcissement
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+  namespace: dolce-candela
+spec:
+  replicas: 2                                 # haute disponibilité
+  revisionHistoryLimit: 5                     # garde 5 versions pour le rollback
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0                       # jamais moins de 2 pods prêts pendant la mise à jour
+      maxSurge: 1
+  selector:
+    matchLabels: { app: api }
+  template:
+    metadata:
+      labels: { app: api }
+    spec:
+      securityContext:                        # pod non root
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+      containers:
+        - name: api
+          image: dolce-candela-backend:1
+          imagePullPolicy: IfNotPresent       # image construite dans Minikube
+          ports:
+            - containerPort: 8080
+          envFrom:
+            - configMapRef: { name: dolce-config }
+          env:                                # secrets lus depuis le Secret Kubernetes
+            - name: DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: dolce-secrets, key: DB_PASSWORD } }
+            - name: JWT_SECRET
+              valueFrom: { secretKeyRef: { name: dolce-secrets, key: JWT_SECRET } }
+            - name: ADMIN_PASSWORD
+              valueFrom: { secretKeyRef: { name: dolce-secrets, key: ADMIN_PASSWORD } }
+          startupProbe:                       # laisse le temps à Flyway au démarrage
+            httpGet: { path: /actuator/health, port: 8080 }
+            periodSeconds: 10
+            failureThreshold: 18              # 3 minutes maximum
+          readinessProbe:                     # reçoit du trafic seulement si prêt
+            httpGet: { path: /actuator/health/readiness, port: 8080 }
+            periodSeconds: 10
+          livenessProbe:                      # redémarré s'il est bloqué
+            httpGet: { path: /actuator/health/liveness, port: 8080 }
+            periodSeconds: 20
+          resources:
+            requests: { cpu: 200m, memory: 384Mi }
+            limits:   { cpu: "1",  memory: 768Mi }
+          securityContext:                    # conteneur durci
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:                       # seuls dossiers inscriptibles
+            - name: tmp
+              mountPath: /tmp
+            - name: uploads
+              mountPath: /app/uploads
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        - name: uploads
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: api
+  namespace: dolce-candela
+spec:
+  selector: { app: api }
+  ports:
+    - port: 8080
+      targetPort: 8080

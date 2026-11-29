@@ -1,0 +1,15 @@
+# Configuration NON sensible (les mots de passe vont dans un Secret, jamais ici)
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: dolce-config
+  namespace: dolce-candela
+data:
+  DB_URL: jdbc:postgresql://db:5432/dolce_candela   # "db" = nom du Service PostgreSQL
+  DB_USERNAME: dolce
+  POSTGRES_DB: dolce_candela
+  POSTGRES_USER: dolce
+  ADMIN_EMAIL: admin@dolcecandela.tn
+  CORS_ALLOWED_ORIGINS: http://localhost:4200
+  SWAGGER_ENABLED: "true"
+  UPLOAD_DIR: /app/uploads
