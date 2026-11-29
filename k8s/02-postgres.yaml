@@ -1,0 +1,59 @@
+# Base de données : StatefulSet + volume persistant (les données survivent au redémarrage du pod)
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: db
+  namespace: dolce-candela
+spec:
+  serviceName: db
+  replicas: 1
+  selector:
+    matchLabels: { app: db }
+  template:
+    metadata:
+      labels: { app: db }
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16-alpine          # version figée
+          ports:
+            - containerPort: 5432
+          envFrom:
+            - configMapRef: { name: dolce-config }
+          env:
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: dolce-secrets, key: DB_PASSWORD }
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", "pg_isready -U dolce -d dolce_candela"]
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits:   { cpu: 500m, memory: 512Mi }
+          volumeMounts:
+            - name: pgdata
+              mountPath: /var/lib/postgresql/data
+  volumeClaimTemplates:                       # crée automatiquement le PVC
+    - metadata:
+        name: pgdata
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 1Gi
+---
+# Service interne : l'API joint la base via le nom "db"
+apiVersion: v1
+kind: Service
+metadata:
+  name: db
+  namespace: dolce-candela
+spec:
+  selector: { app: db }
+  ports:
+    - port: 5432
+      targetPort: 5432
