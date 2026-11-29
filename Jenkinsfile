@@ -172,8 +172,10 @@ pipeline {
             post {
                 always {
                     dependencyCheckPublisher pattern: 'target/dependency-check-report.xml'
+                    // On publie uniquement le rapport HTML (pas tout target/ : .jar, classes...)
+                    sh 'mkdir -p owasp-report && cp target/dependency-check-report.html owasp-report/ 2>/dev/null || true'
                     publishHTML(target: [
-                        reportDir: 'target',
+                        reportDir: 'owasp-report',
                         reportFiles: 'dependency-check-report.html',
                         reportName: 'OWASP Dependency-Check',
                         keepAll: true,
