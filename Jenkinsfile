@@ -213,7 +213,7 @@ pipeline {
         }
 
         // =================================================================
-        //  Stages 12 a 14 : AHLEM (image Docker, scan Trivy, Docker Hub)
+        //  Stages 12 a 15 : AHLEM (image Docker, scan Trivy, Docker Hub, Kubernetes)
         //  Executes sur develop (pour tester), main et les tags.
         //  Le tag "latest" n'est pousse que depuis main.
         // =================================================================
@@ -222,7 +222,11 @@ pipeline {
         stage('12. Build image Docker') {
             when { anyOf { branch 'develop'; branch 'main'; buildingTag() } }
             steps {
-                sh 'docker build -t "$DOCKER_IMAGE:$IMAGE_TAG" .'
+                // Dockerfile.ci : image d'execution seule, a partir du .jar deja construit et teste
+                // par Jenkins (stages 4 a 6). Contexte = target/ -> build en ~30 s au lieu de ~10 min.
+                // Le Dockerfile multi-etapes reste utilise pour docker compose (build depuis les sources).
+                sh 'ls -l target/dolce-candela-backend-*.jar'
+                sh 'docker build -f Dockerfile.ci -t "$DOCKER_IMAGE:$IMAGE_TAG" target/'
             }
         }
 
@@ -271,9 +275,51 @@ pipeline {
             }
         }
 
-        // ---------- 15. Deploiement Kubernetes (Ahlem) : a venir ----------
-        //  kubectl apply -f k8s/ ; kubectl -n dolce-candela set image deployment/api
-        //  api=${DOCKER_IMAGE}:${IMAGE_TAG} ; kubectl rollout status (rollout undo si echec)
+        // ---------- 15. Deploiement Kubernetes (Ahlem) : main ou tag uniquement ----------
+        stage('15. Deploiement Kubernetes') {
+            when { anyOf { branch 'main'; buildingTag() } }
+            steps {
+                // Credentials Jenkins (jamais dans Git) :
+                //   kubeconfig-minikube : fichier kubeconfig aplati (minikube kubectl -- config view --flatten)
+                //   k8s-db-password, k8s-jwt-secret, k8s-admin-password : textes secrets
+                withCredentials([file(credentialsId: 'kubeconfig-minikube', variable: 'KUBECONFIG'),
+                                 string(credentialsId: 'k8s-db-password',    variable: 'DB_PASSWORD'),
+                                 string(credentialsId: 'k8s-jwt-secret',     variable: 'JWT_SECRET'),
+                                 string(credentialsId: 'k8s-admin-password', variable: 'ADMIN_PASSWORD')]) {
+                    sh '''
+                        set -e
+                        NS=dolce-candela
+                        kubectl apply -f k8s/00-namespace.yaml
+
+                        # Secret cree par le pipeline (idempotent : cree ou mis a jour)
+                        kubectl -n $NS create secret generic dolce-secrets \
+                            --from-literal=DB_PASSWORD="$DB_PASSWORD" \
+                            --from-literal=JWT_SECRET="$JWT_SECRET" \
+                            --from-literal=ADMIN_PASSWORD="$ADMIN_PASSWORD" \
+                            --dry-run=client -o yaml | kubectl apply -f -
+
+                        kubectl apply -f k8s/01-configmap.yaml -f k8s/02-postgres.yaml -f k8s/04-ingress.yaml
+
+                        # Manifest de l'API applique avec l'image de ce build (un seul rolling update)
+                        sed "s#image: dolce-candela-backend:1#image: $DOCKER_IMAGE:$IMAGE_TAG#" k8s/03-api.yaml \
+                            | kubectl apply -f -
+                        kubectl -n $NS annotate deployment/api \
+                            kubernetes.io/change-cause="Jenkins #$BUILD_NUMBER - $DOCKER_IMAGE:$IMAGE_TAG" --overwrite
+
+                        # Rolling update surveille ; en cas d'echec, retour automatique a la version precedente
+                        if ! kubectl -n $NS rollout status deployment/api --timeout=240s; then
+                            echo "Rollout en echec : retour arriere automatique"
+                            kubectl -n $NS rollout undo deployment/api
+                            kubectl -n $NS rollout status deployment/api --timeout=240s || true
+                            exit 1
+                        fi
+
+                        kubectl -n $NS get pods,svc,ingress -o wide
+                        kubectl -n $NS rollout history deployment/api
+                    '''
+                }
+            }
+        }
     }
 
     post {
