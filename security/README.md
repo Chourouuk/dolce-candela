@@ -29,6 +29,7 @@ Une vulnerabilite ou une detection ne peut etre acceptee que si :
 |---|---|---|---|
 | Gitleaks | `.env.example` | modele avec des valeurs `change-me`, le vrai `.env` est dans `.gitignore` | Elaa, Chourouk, Ahlem |
 | Gitleaks | `src/test/` | secrets factices des tests automatises (base H2 en memoire), jamais utilises en production | Elaa, Chourouk, Ahlem |
+| Gitleaks | `MotDePasseAdminSolide1` | ancien mot de passe d'exemple du README, retiré du fichier mais présent dans l'historique Git ; jamais utilisé en production | Elaa, Chourouk, Ahlem |
 
 ## Gestion des secrets
 
