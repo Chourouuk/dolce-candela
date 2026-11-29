@@ -3,7 +3,7 @@
 //
 //  Comportement selon la branche :
 //    feature/*, PR       -> stages 1 a 7   (controle rapide : secrets, build, tests, couverture)
-//    develop             -> stages 1 a 11  (+ SonarQube, Quality Gate, OWASP, Nexus snapshots)
+//    develop             -> stages 1 a 14  (+ SonarQube, Quality Gate, OWASP, Nexus snapshots, image, Trivy, Docker Hub)
 //    main ou tag Git     -> stages 1 a 15  (+ Nexus releases, images Docker, Trivy, Docker Hub, Kubernetes)
 //
 //  Toute etape bloquante en echec arrete le pipeline : les etapes suivantes ne s'executent pas.
@@ -213,20 +213,67 @@ pipeline {
         }
 
         // =================================================================
-        //  Stages 12 a 15 : AHLEM (conteneurs, registre, deploiement)
-        //  A ajouter ici, uniquement pour main ou un tag :
-        //      when { anyOf { branch 'main'; buildingTag() } }
-        //
-        //  12. Build image  : docker build -t ${DOCKER_IMAGE}:${IMAGE_TAG} -t ${DOCKER_IMAGE}:latest .
-        //  13. Scan Trivy   : trivy image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed
-        //                     --format table -o trivy-report.txt ${DOCKER_IMAGE}:${IMAGE_TAG}
-        //  14. Docker Hub   : withCredentials usernamePassword 'dockerhub-ahlem'
-        //                     -> docker login --password-stdin, puis docker push des 2 tags
-        //  15. Deploiement  : kubectl apply -f k8s/ ; kubectl -n dolce-candela set image deployment/api
-        //                     api=${DOCKER_IMAGE}:${IMAGE_TAG} ; kubectl rollout status (rollout undo si echec)
-        //
-        //  Variables deja pretes : env.DOCKER_IMAGE, env.IMAGE_TAG, env.APP_VERSION
+        //  Stages 12 a 14 : AHLEM (image Docker, scan Trivy, Docker Hub)
+        //  Executes sur develop (pour tester), main et les tags.
+        //  Le tag "latest" n'est pousse que depuis main.
         // =================================================================
+
+        // ---------- 12. Build de l'image Docker (Ahlem) ----------
+        stage('12. Build image Docker') {
+            when { anyOf { branch 'develop'; branch 'main'; buildingTag() } }
+            steps {
+                sh 'docker build -t "$DOCKER_IMAGE:$IMAGE_TAG" .'
+            }
+        }
+
+        // ---------- 13. Scan de l'image (Ahlem) : bloquant si HIGH ou CRITICAL ----------
+        stage('13. Scan image (Trivy)') {
+            when { anyOf { branch 'develop'; branch 'main'; buildingTag() } }
+            steps {
+                // Exceptions justifiees : .trivyignore (voir security/README.md)
+                sh '''
+                    trivy image --exit-code 1 --severity HIGH,CRITICAL --scanners vuln \\
+                        --ignorefile .trivyignore \\
+                        --format table -o trivy-report.txt \\
+                        "$DOCKER_IMAGE:$IMAGE_TAG"
+                '''
+            }
+            post {
+                always {
+                    sh 'cat trivy-report.txt || true'
+                    archiveArtifacts artifacts: 'trivy-report.txt', allowEmptyArchive: true
+                }
+            }
+        }
+
+        // ---------- 14. Publication sur Docker Hub (Ahlem) ----------
+        stage('14. Publication Docker Hub') {
+            when { anyOf { branch 'develop'; branch 'main'; buildingTag() } }
+            steps {
+                // Token Docker Hub (Read & Write, 30 jours) stocke dans les credentials Jenkins, jamais dans Git
+                withCredentials([usernamePassword(credentialsId: 'dockerhub-ahlem',
+                                                  usernameVariable: 'DH_USER',
+                                                  passwordVariable: 'DH_TOKEN')]) {
+                    sh '''
+                        echo "$DH_TOKEN" | docker login -u "$DH_USER" --password-stdin
+                        docker push "$DOCKER_IMAGE:$IMAGE_TAG"
+                        if [ "$BRANCH_NAME" = "main" ]; then
+                            docker tag "$DOCKER_IMAGE:$IMAGE_TAG" "$DOCKER_IMAGE:latest"
+                            docker push "$DOCKER_IMAGE:latest"
+                        fi
+                    '''
+                }
+            }
+            post {
+                always {
+                    sh 'docker logout || true'
+                }
+            }
+        }
+
+        // ---------- 15. Deploiement Kubernetes (Ahlem) : a venir ----------
+        //  kubectl apply -f k8s/ ; kubectl -n dolce-candela set image deployment/api
+        //  api=${DOCKER_IMAGE}:${IMAGE_TAG} ; kubectl rollout status (rollout undo si echec)
     }
 
     post {
