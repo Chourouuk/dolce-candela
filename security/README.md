@@ -45,6 +45,9 @@ Une vulnerabilite ou une detection ne peut etre acceptee que si :
 | OWASP | `CVE-2026-59270` (9.1) Spring Security 6.5 | serveur LDAP embarque UnboundID expose : pas de LDAP embarque (aucun UnboundIdContainer, aucun spring.ldap.embedded) | Elaa, Chourouk, Ahlem |
 | OWASP | `CVE-2026-47841` (7.4) Spring Security 6.5 | contournement de la verification utilisateur WebAuthn : pas de WebAuthn/passkeys : authentification par email + mot de passe + JWT | Elaa, Chourouk, Ahlem |
 | OWASP | `CVE-2026-41707` (7.4) Spring Security 6.5 | rejeu de preuve DPoP (DPoPProofJwtDecoderFactory) : pas de serveur de ressources OAuth2 ni de DPoP : JWT maison signe HS256 | Elaa, Chourouk, Ahlem |
+| OWASP | `CVE-2026-116803` (10.0) DOMPurify (swagger-ui) | XSS via hook IN_PLACE : Swagger UI n'affiche que notre propre documentation OpenAPI, aucun contenu utilisateur ; desactivable en production (`SWAGGER_ENABLED=false`). Correctif DOMPurify 3.4.17 pas encore dans swagger-ui. Revue le 2026-12-31 | Elaa, Chourouk, Ahlem |
+| OWASP | `CVE-2026-116804` (10.0) DOMPurify (swagger-ui) | contournement RETURN_DOM / IN_PLACE + moteur de templates : meme justification. Revue le 2026-12-31 | Elaa, Chourouk, Ahlem |
+| OWASP | `CVE-2026-34479` log4j-api | **faux positif** : la faille touche log4j-core / log4j-1.2-api (XmlLayout), absents du projet (Spring Boot utilise Logback) | Elaa, Chourouk, Ahlem |
 
 ## Risque residuel et plan de remediation
 
@@ -57,6 +60,7 @@ Aucune ne s'applique (fonctionnalites non utilisees : WebFlux, RSocket, Jetty, X
 Les exceptions expirent le 2027-01-31 et visent uniquement les branches 6.2.x / 6.5.x.
 
 Action corrective : migration vers Spring Boot 4 (Spring Framework 7, Spring Security 7).
+Swagger UI : monter springdoc des qu'une version embarque DOMPurify >= 3.4.17.
 Les CVE `CVE-2026-47884` et `CVE-2026-47890` sont aussi exclues de Trivy dans `.trivyignore`.
 
 ## Gestion des secrets
