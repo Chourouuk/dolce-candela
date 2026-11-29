@@ -1,0 +1,36 @@
+# Ingress : point d'entrée HTTP unique du cluster (contrôleur nginx de Minikube)
+# Prérequis : minikube addons enable ingress
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: dolce-ingress
+  namespace: dolce-candela
+spec:
+  ingressClassName: nginx
+  rules:
+    - http:
+        paths:
+          # Toutes les routes de l'API commencent par /api : aucune réécriture d'URL nécessaire
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: api
+                port:
+                  number: 8080
+          # Documentation Swagger, utile pour la démo
+          - path: /swagger-ui
+            pathType: Prefix
+            backend:
+              service:
+                name: api
+                port:
+                  number: 8080
+          - path: /v3/api-docs
+            pathType: Prefix
+            backend:
+              service:
+                name: api
+                port:
+                  number: 8080
+          # Le frontend sera ajouté ici sur "/" quand il sera conteneurisé
