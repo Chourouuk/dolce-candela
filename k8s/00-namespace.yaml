@@ -1,0 +1,5 @@
+# Espace de noms dédié : isole toutes les ressources de l'application
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: dolce-candela
