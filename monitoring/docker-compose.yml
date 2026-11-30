@@ -18,8 +18,12 @@ services:
     ports:
       - "127.0.0.1:9090:9090"
     networks:
-      - default
-      - minikube          # pour joindre l'Ingress de Minikube (192.168.49.2)
+      default: {}
+      minikube:
+        # Adresse fixe en fin de plage : sans elle, si Docker relance Prometheus avant Minikube,
+        # Prometheus prend 192.168.49.2 (l'adresse de Minikube) et "minikube start" echoue
+        # avec "Address already in use".
+        ipv4_address: 192.168.49.250
 
   grafana:
     image: grafana/grafana:12.1.0
