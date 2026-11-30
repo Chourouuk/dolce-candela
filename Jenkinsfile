@@ -124,6 +124,8 @@ pipeline {
                        classPattern: 'target/classes',
                        sourcePattern: 'src/main/java'
                 archiveArtifacts artifacts: 'target/dolce-candela-backend-*.jar', fingerprint: true
+                // Le jar teste est transmis a l'agent de deploiement (stage 15)
+                stash name: 'app-jar', includes: 'target/dolce-candela-backend-*.jar'
                 archiveArtifacts artifacts: 'target/site/jacoco/**', allowEmptyArchive: true
             }
         }
@@ -279,13 +281,24 @@ pipeline {
 
         // ---------- 15. Deploiement Kubernetes (Ahlem) : main ou tag uniquement ----------
         stage('15. Deploiement Kubernetes') {
-            when { anyOf { branch 'main'; buildingTag() } }
+            // beforeAgent : la condition est evaluee AVANT de reserver l'agent k8s-ahlem,
+            // sinon les builds develop / PR attendraient le Mac meme quand ce stage est saute.
+            when { beforeAgent true; anyOf { branch 'main'; buildingTag() } }
+            // Execute sur l'agent Jenkins de la machine qui heberge Minikube (connecte au controleur en WebSocket) :
+            // kubectl y utilise directement le kubeconfig local de Minikube, aucun kubeconfig dans Jenkins.
+            agent { label 'k8s-ahlem' }
             steps {
-                // Credentials Jenkins (jamais dans Git) :
-                //   kubeconfig-minikube : fichier kubeconfig aplati (minikube kubectl -- config view --flatten)
-                //   k8s-db-password, k8s-jwt-secret, k8s-admin-password : textes secrets
-                withCredentials([file(credentialsId: 'kubeconfig-minikube', variable: 'KUBECONFIG'),
-                                 string(credentialsId: 'k8s-db-password',    variable: 'DB_PASSWORD'),
+                // Credentials Jenkins (jamais dans Git) : k8s-db-password, k8s-jwt-secret, k8s-admin-password
+                unstash 'app-jar'
+                // L'image publiee sur Docker Hub est linux/amd64 (construite sur la VM) alors que Minikube tourne
+                // sur un Mac Apple Silicon (arm64). On reconstruit ici, a partir du MEME jar teste (stage 7),
+                // l'image pour l'architecture locale, avec le meme nom et le meme tag, puis on la charge dans Minikube.
+                sh '''
+                    set -e
+                    docker build -f Dockerfile.ci -t "$DOCKER_IMAGE:$IMAGE_TAG" target/
+                    minikube image load "$DOCKER_IMAGE:$IMAGE_TAG"
+                '''
+                withCredentials([string(credentialsId: 'k8s-db-password',    variable: 'DB_PASSWORD'),
                                  string(credentialsId: 'k8s-jwt-secret',     variable: 'JWT_SECRET'),
                                  string(credentialsId: 'k8s-admin-password', variable: 'ADMIN_PASSWORD')]) {
                     sh '''
