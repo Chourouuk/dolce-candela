@@ -281,7 +281,9 @@ pipeline {
 
         // ---------- 15. Deploiement Kubernetes (Ahlem) : main ou tag uniquement ----------
         stage('15. Deploiement Kubernetes') {
-            when { anyOf { branch 'main'; buildingTag() } }
+            // beforeAgent : la condition est evaluee AVANT de reserver l'agent k8s-ahlem,
+            // sinon les builds develop / PR attendraient le Mac meme quand ce stage est saute.
+            when { beforeAgent true; anyOf { branch 'main'; buildingTag() } }
             // Execute sur l'agent Jenkins de la machine qui heberge Minikube (connecte au controleur en WebSocket) :
             // kubectl y utilise directement le kubeconfig local de Minikube, aucun kubeconfig dans Jenkins.
             agent { label 'k8s-ahlem' }
