@@ -1,0 +1,25 @@
+# Alertes personnalisees Dolce Candela
+# Test : kubectl -n dolce-candela scale deploy/api --replicas=0  -> ApiDown "firing" apres 1 min
+#        kubectl -n dolce-candela scale deploy/api --replicas=2  -> "resolved"
+groups:
+  - name: dolce-candela
+    rules:
+      - alert: ApiDown
+        expr: up{job="dolce-api"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "API Dolce Candela indisponible"
+          description: "Prometheus n'arrive plus a lire /actuator/prometheus depuis plus d'1 minute."
+
+      - alert: ApiTauxErreurs5xx
+        expr: |
+          sum(rate(http_server_requests_seconds_count{job="dolce-api", status=~"5.."}[5m]))
+            / sum(rate(http_server_requests_seconds_count{job="dolce-api"}[5m])) > 0.05
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Plus de 5 % d'erreurs 5xx sur l'API"
+          description: "Le taux d'erreurs serveur depasse 5 % sur les 5 dernieres minutes."

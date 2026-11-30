@@ -1,0 +1,55 @@
+# =====================================================================
+#  Supervision Dolce Candela : Prometheus + Grafana + node-exporter
+#  Prerequis : Minikube demarre (reseau Docker "minikube") et l'API deployee.
+#  Lancement : cd monitoring && cp .env.example .env (changer le mot de passe) && docker compose up -d
+#  Prometheus : http://localhost:9090   Grafana : http://localhost:3000
+# =====================================================================
+services:
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=7d
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./prometheus/alert-rules.yml:/etc/prometheus/alert-rules.yml:ro
+      - prometheus-data:/prometheus
+    ports:
+      - "127.0.0.1:9090:9090"
+    networks:
+      default: {}
+      minikube:
+        # Adresse fixe en fin de plage : sans elle, si Docker relance Prometheus avant Minikube,
+        # Prometheus prend 192.168.49.2 (l'adresse de Minikube) et "minikube start" echoue
+        # avec "Address already in use".
+        ipv4_address: 192.168.49.250
+
+  grafana:
+    image: grafana/grafana:12.1.0
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      # Mot de passe lu depuis monitoring/.env (jamais commite) : le compose refuse de demarrer sans
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Definir GRAFANA_ADMIN_PASSWORD dans monitoring/.env}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      - prometheus
+
+  node-exporter:
+    image: prom/node-exporter:v1.9.1
+    restart: unless-stopped
+
+volumes:
+  prometheus-data:
+  grafana-data:
+
+networks:
+  minikube:
+    external: true     # reseau cree par "minikube start --driver=docker"

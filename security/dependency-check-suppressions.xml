@@ -1,0 +1,224 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Exceptions OWASP Dependency-Check (vulnerabilites acceptees).
+  Regle d'equipe : une exception n'est ajoutee que si elle est justifiee
+  (faux positif, ou fonctionnalite non utilisee) et validee par les trois membres.
+  Chaque entree indique : le CVE, la condition d'exploitation (avis officiel spring.io),
+  pourquoi elle ne s'applique pas a Dolce Candela, une date de revue (until) et l'action corrective.
+  Les regles visent uniquement Spring Framework 6.2.x et Spring Security 6.5.x :
+  elles disparaissent d'elles-memes apres la migration vers Spring Boot 4.
+  Voir security/README.md (et .trivyignore pour Trivy).
+-->
+<suppressions xmlns="https://jeremylong.github.io/DependencyCheck/dependency-suppression.1.3.xsd">
+
+    <!-- ===== Spring Framework 6.2.x (correctif OSS seulement en 7.0.9) ===== -->
+    <suppress until="2027-01-31Z">
+        <notes>
+            CVE-2026-47884 (9.8) - RCE via XsltView.
+            Non exploitable : l'API REST ne rend aucune vue XSLT (aucune XsltView dans le code).
+            Correctif OSS uniquement en Spring Framework 7.0.9 (la branche utilisee n'a plus de correctif gratuit).
+            Action corrective prevue : migration vers Spring Boot 4.
+            Valide par Elaa, Chourouk, Ahlem le 2026-11-29.
+        </notes>
+        <packageUrl regex="true">^pkg:maven/org\.springframework/spring-[a-z-]+@6\.2\..*$</packageUrl>
+        <cve>CVE-2026-47884</cve>
+    </suppress>
+    <suppress until="2027-01-31Z">
+        <notes>
+            CVE-2026-47890 (9.8) - corruption de flux SSE avec des vues.
+            Non exploitable : l'API ne produit aucun flux Server-Sent Events (aucun SseEmitter).
+            Correctif OSS uniquement en Spring Framework 7.0.9 (la branche utilisee n'a plus de correctif gratuit).
+            Action corrective prevue : migration vers Spring Boot 4.
+            Valide par Elaa, Chourouk, Ahlem le 2026-11-29.
+        </notes>
+        <packageUrl regex="true">^pkg:maven/org\.springframework/spring-[a-z-]+@6\.2\..*$</packageUrl>
+        <cve>CVE-2026-47890</cve>
+    </suppress>
+    <suppress until="2027-01-31Z">
+        <notes>
+            CVE-2026-59313 (9.8) - corruption de flux SSE dans le framework fonctionnel Spring MVC.
+            Non exploitable : aucun RouterFunction ni ServerResponse.sse() : l'API utilise uniquement des @RestController.
+            Correctif OSS uniquement en Spring Framework 7.0.9 (la branche utilisee n'a plus de correctif gratuit).
+            Action corrective prevue : migration vers Spring Boot 4.
+            Valide par Elaa, Chourouk, Ahlem le 2026-11-29.
+        </notes>
+        <packageUrl regex="true">^pkg:maven/org\.springframework/spring-[a-z-]+@6\.2\..*$</packageUrl>
+        <cve>CVE-2026-59313</cve>
+    </suppress>
+    <suppress until="2027-01-31Z">
+        <notes>
+            CVE-2026-47891 (9.8) - maxInMemorySize contourne dans Jaxb2Decoder (WebFlux).
+            Non exploitable : pas de WebFlux ni de JAXB : l'API est Spring MVC + JSON (Jackson).
+            Correctif OSS uniquement en Spring Framework 7.0.9 (la branche utilisee n'a plus de correctif gratuit).
+            Action corrective prevue : migration vers Spring Boot 4.
+            Valide par Elaa, Chourouk, Ahlem le 2026-11-29.
+        </notes>
+        <packageUrl regex="true">^pkg:maven/org\.springframework/spring-[a-z-]+@6\.2\..*$</packageUrl>
+        <cve>CVE-2026-47891</cve>
+    </suppress>
+    <suppress until="2027-01-31Z">
+        <notes>
+            CVE-2026-47892 (9.8) - contournement de predicat d'en-tete dans les endpoints fonctionnels WebFlux.
+            Non exploitable : pas de WebFlux dans le projet (spring-boot-starter-web uniquement).
+            Correctif OSS uniquement en Spring Framework 7.0.9 (la branche utilisee n'a plus de correctif gratuit).
+            Action corrective prevue : migration vers Spring Boot 4.
+            Valide par Elaa, Chourouk, Ahlem le 2026-11-29.
+        </notes>
+        <packageUrl regex="true">^pkg:maven/org\.springframework/spring-[a-z-]+@6\.2\..*$</packageUrl>
+        <cve>CVE-2026-47892</cve>
+    </suppress>
+    <suppress until="2027-01-31Z">
+        <notes>
+            CVE-2026-59283 (9.1) - contournement via la compilation d'expressions SpEL (SimpleEvaluationContext + compilateur SpEL).
+            Non exploitable : le code n'evalue aucune expression SpEL et le compilateur SpEL n'est pas active (spring.expression.compiler.mode absent).
+            Correctif OSS uniquement en Spring Framework 7.0.9 (la branche utilisee n'a plus de correctif gratuit).
+            Action corrective prevue : migration vers Spring Boot 4.
+            Valide par Elaa, Chourouk, Ahlem le 2026-11-29.
+        </notes>
+        <packageUrl regex="true">^pkg:maven/org\.springframework/spring-[a-z-]+@6\.2\..*$</packageUrl>
+        <cve>CVE-2026-59283</cve>
+    </suppress>
+    <suppress until="2027-01-31Z">
+        <notes>
+            CVE-2026-47885 (7.5) - maxPartSize ignore dans PartEventHttpMessageReader (WebFlux).
+            Non exploitable : les uploads passent par Spring MVC (MultipartFile, Tomcat) avec une limite de 10 Mo, pas par WebFlux.
+            Correctif OSS uniquement en Spring Framework 7.0.9 (la branche utilisee n'a plus de correctif gratuit).
+            Action corrective prevue : migration vers Spring Boot 4.
+            Valide par Elaa, Chourouk, Ahlem le 2026-11-29.
+        </notes>
+        <packageUrl regex="true">^pkg:maven/org\.springframework/spring-[a-z-]+@6\.2\..*$</packageUrl>
+        <cve>CVE-2026-47885</cve>
+    </suppress>
+    <suppress until="2027-01-31Z">
+        <notes>
+            CVE-2026-47886 (7.5) - deni de service via l'exponentiation SpEL.
+            Non exploitable : l'application n'evalue aucune expression SpEL fournie par un utilisateur.
+            Correctif OSS uniquement en Spring Framework 7.0.9 (la branche utilisee n'a plus de correctif gratuit).
+            Action corrective prevue : migration vers Spring Boot 4.
+            Valide par Elaa, Chourouk, Ahlem le 2026-11-29.
+        </notes>
+        <packageUrl regex="true">^pkg:maven/org\.springframework/spring-[a-z-]+@6\.2\..*$</packageUrl>
+        <cve>CVE-2026-47886</cve>
+    </suppress>
+    <suppress until="2027-01-31Z">
+        <notes>
+            CVE-2026-47888 (7.5) - fuite memoire via une trame SETUP RSocket.
+            Non exploitable : RSocket n'est pas utilise.
+            Correctif OSS uniquement en Spring Framework 7.0.9 (la branche utilisee n'a plus de correctif gratuit).
+            Action corrective prevue : migration vers Spring Boot 4.
+            Valide par Elaa, Chourouk, Ahlem le 2026-11-29.
+        </notes>
+        <packageUrl regex="true">^pkg:maven/org\.springframework/spring-[a-z-]+@6\.2\..*$</packageUrl>
+        <cve>CVE-2026-47888</cve>
+    </suppress>
+    <suppress until="2027-01-31Z">
+        <notes>
+            CVE-2026-47889 (7.5) - attribut sameSite perdu dans JettyCoreServerHttpResponse.
+            Non exploitable : le serveur est Tomcat (Spring MVC), pas Jetty/WebFlux.
+            Correctif OSS uniquement en Spring Framework 7.0.9 (la branche utilisee n'a plus de correctif gratuit).
+            Action corrective prevue : migration vers Spring Boot 4.
+            Valide par Elaa, Chourouk, Ahlem le 2026-11-29.
+        </notes>
+        <packageUrl regex="true">^pkg:maven/org\.springframework/spring-[a-z-]+@6\.2\..*$</packageUrl>
+        <cve>CVE-2026-47889</cve>
+    </suppress>
+    <suppress until="2027-01-31Z">
+        <notes>
+            CVE-2026-47893 (7.5) - en-tetes de requete dans les erreurs de HandshakeWebsocketService (WebFlux).
+            Non exploitable : pas de WebSocket ni de WebFlux dans le projet.
+            Correctif OSS uniquement en Spring Framework 7.0.9 (la branche utilisee n'a plus de correctif gratuit).
+            Action corrective prevue : migration vers Spring Boot 4.
+            Valide par Elaa, Chourouk, Ahlem le 2026-11-29.
+        </notes>
+        <packageUrl regex="true">^pkg:maven/org\.springframework/spring-[a-z-]+@6\.2\..*$</packageUrl>
+        <cve>CVE-2026-47893</cve>
+    </suppress>
+    <suppress until="2027-01-31Z">
+        <notes>
+            CVE-2026-59282 (7.5) - deni de service par croissance de liste lors du data binding.
+            Non exploitable : les listes recues arrivent en JSON (@RequestBody, Jackson, records immuables), jamais via DataBinder ; aucune liste auto-remplissante.
+            Correctif OSS uniquement en Spring Framework 7.0.9 (la branche utilisee n'a plus de correctif gratuit).
+            Action corrective prevue : migration vers Spring Boot 4.
+            Valide par Elaa, Chourouk, Ahlem le 2026-11-29.
+        </notes>
+        <packageUrl regex="true">^pkg:maven/org\.springframework/spring-[a-z-]+@6\.2\..*$</packageUrl>
+        <cve>CVE-2026-59282</cve>
+    </suppress>
+
+    <!-- ===== Spring Security 6.5.x (correctif OSS seulement en 7.0.7 / 7.1.1) ===== -->
+    <suppress until="2027-01-31Z">
+        <notes>
+            CVE-2026-59270 (9.1) - serveur LDAP embarque UnboundID expose.
+            Non exploitable : pas de LDAP embarque (aucun UnboundIdContainer, aucun spring.ldap.embedded).
+            Correctif OSS uniquement en Spring Security 7.0.7 / 7.1.1 (la branche utilisee n'a plus de correctif gratuit).
+            Action corrective prevue : migration vers Spring Boot 4.
+            Valide par Elaa, Chourouk, Ahlem le 2026-11-29.
+        </notes>
+        <packageUrl regex="true">^pkg:maven/org\.springframework\.security/spring-security-[a-z0-9-]+@6\.5\..*$</packageUrl>
+        <cve>CVE-2026-59270</cve>
+    </suppress>
+    <suppress until="2027-01-31Z">
+        <notes>
+            CVE-2026-47841 (7.4) - contournement de la verification utilisateur WebAuthn.
+            Non exploitable : pas de WebAuthn/passkeys : authentification par email + mot de passe + JWT.
+            Correctif OSS uniquement en Spring Security 7.0.7 / 7.1.1 (la branche utilisee n'a plus de correctif gratuit).
+            Action corrective prevue : migration vers Spring Boot 4.
+            Valide par Elaa, Chourouk, Ahlem le 2026-11-29.
+        </notes>
+        <packageUrl regex="true">^pkg:maven/org\.springframework\.security/spring-security-[a-z0-9-]+@6\.5\..*$</packageUrl>
+        <cve>CVE-2026-47841</cve>
+    </suppress>
+    <suppress until="2027-01-31Z">
+        <notes>
+            CVE-2026-41707 (7.4) - rejeu de preuve DPoP (DPoPProofJwtDecoderFactory).
+            Non exploitable : pas de serveur de ressources OAuth2 ni de DPoP : JWT maison signe HS256.
+            Correctif OSS uniquement en Spring Security 7.0.7 / 7.1.1 (la branche utilisee n'a plus de correctif gratuit).
+            Action corrective prevue : migration vers Spring Boot 4.
+            Valide par Elaa, Chourouk, Ahlem le 2026-11-29.
+        </notes>
+        <packageUrl regex="true">^pkg:maven/org\.springframework\.security/spring-security-[a-z0-9-]+@6\.5\..*$</packageUrl>
+        <cve>CVE-2026-41707</cve>
+    </suppress>
+
+    <!-- ===== swagger-ui (DOMPurify embarque) : correctif DOMPurify 3.4.17 pas encore livre dans swagger-ui ===== -->
+    <suppress until="2026-12-31Z">
+        <notes>
+            CVE-2026-116803 (10.0) - DOMPurify &lt; 3.4.17 : XSS si sanitize() est appele avec un hook IN_PLACE
+            qui retire des noeuds, sur du HTML controle par un attaquant (interaction utilisateur requise).
+            Non exploitable ici : DOMPurify n'est utilise que par Swagger UI, qui affiche la documentation OpenAPI
+            generee depuis notre propre code (aucun contenu fourni par un utilisateur). Swagger UI est un outil de
+            developpement, desactivable en production (SWAGGER_ENABLED=false).
+            Correctif : DOMPurify 3.4.17, pas encore embarque dans swagger-ui 5.32.14 (springdoc 2.9.1).
+            Action corrective prevue : monter springdoc des qu'une version embarque DOMPurify >= 3.4.17.
+            Valide par Elaa, Chourouk, Ahlem le 2026-11-29.
+        </notes>
+        <packageUrl regex="true">^pkg:javascript/DOMPurify@3\.4\..*$</packageUrl>
+        <cve>CVE-2026-116803</cve>
+    </suppress>
+    <suppress until="2026-12-31Z">
+        <notes>
+            CVE-2026-116804 (10.0) - DOMPurify 3.4.4 a 3.4.16 : contournement en mode RETURN_DOM / RETURN_DOM_FRAGMENT /
+            IN_PLACE, avec un rendu dans des shadow roots puis un moteur de templates (interaction utilisateur requise).
+            Non exploitable ici : Swagger UI n'affiche que notre propre documentation OpenAPI, aucun contenu utilisateur ;
+            outil de developpement desactivable en production (SWAGGER_ENABLED=false).
+            Correctif : DOMPurify 3.4.17, pas encore embarque dans swagger-ui 5.32.14 (springdoc 2.9.1).
+            Action corrective prevue : monter springdoc des qu'une version embarque DOMPurify >= 3.4.17.
+            Valide par Elaa, Chourouk, Ahlem le 2026-11-29.
+        </notes>
+        <packageUrl regex="true">^pkg:javascript/DOMPurify@3\.4\..*$</packageUrl>
+        <cve>CVE-2026-116804</cve>
+    </suppress>
+
+    <!-- ===== Faux positif ===== -->
+    <suppress until="2027-01-31Z">
+        <notes>
+            CVE-2026-34479 - FAUX POSITIF : la faille concerne log4j-core / log4j-1.2-api (XmlLayout Log4j 1).
+            Le projet n'embarque que log4j-api (pont de journalisation de Spring Boot vers Logback) :
+            ni log4j-core, ni log4j-1.2-api, ni XmlLayout.
+            Valide par Elaa, Chourouk, Ahlem le 2026-11-29.
+        </notes>
+        <packageUrl regex="true">^pkg:maven/org\.apache\.logging\.log4j/log4j-(api|to-slf4j)@.*$</packageUrl>
+        <cve>CVE-2026-34479</cve>
+    </suppress>
+
+</suppressions>

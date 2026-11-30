@@ -1,0 +1,8 @@
+Smoke tests sur http://localhost:18080
+  ECHEC Santé de l'application (GET /actuator/health -> 000, attendu 200)
+  ECHEC Catalogue des produits (GET /api/products -> 000, attendu 200)
+  ECHEC Liste des catégories (GET /api/categories -> 000, attendu 200)
+  ECHEC Zone admin protégée (GET /api/admin/orders -> 000, attendu 401)
+  ECHEC Connexion refusée si faux mot de passe (POST /api/auth/login -> 000, attendu 401)
+  ECHEC Statut différent de UP
+Smoke tests : ECHEC

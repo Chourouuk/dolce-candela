@@ -1,0 +1,12 @@
+# Exceptions Trivy - Dolce Candela (validées par l'équipe, voir security/README.md)
+# Revue obligatoire : 2027-01-31 ou dès la migration vers Spring Framework 7.
+
+# CVE-2026-47884 (CRITICAL) - spring-webmvc : RCE via XsltView.
+# Non exploitable : l'API REST n'utilise aucune vue XSLT (aucune XsltView dans le code).
+# Correctif uniquement en Spring 7.0.9 (montée de version majeure, hors périmètre).
+CVE-2026-47884
+
+# CVE-2026-47890 (CRITICAL) - spring-webmvc : corruption de flux SSE avec des vues.
+# Non exploitable : l'API ne produit aucun flux Server-Sent Events (aucun SseEmitter).
+# Correctif uniquement en Spring 7.0.9.
+CVE-2026-47890
