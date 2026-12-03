@@ -129,17 +129,32 @@ POST /api/orders
 
 ---
 
-## 6. Prochaine étape : pipeline CI/CD DevSecOps
+## 6. Pipeline CI/CD DevSecOps (en place)
 
-Le projet est prêt à être branché sur Jenkins ou GitHub Actions. Étapes recommandées :
+Pipeline **Jenkins (Pipeline as Code)** de **15 étapes**, du commit jusqu'au cluster Kubernetes. Les contrôles de sécurité sont **bloquants** : une fuite de secret, un Quality Gate en échec ou une vulnérabilité critique arrête la livraison.
 
-1. **Secrets** : gitleaks (aucun secret dans le dépôt)
-2. **Build + tests** : `mvn verify` (génère `target/site/jacoco/jacoco.xml`)
-3. **SAST + qualité** : SonarQube (`mvn sonar:sonar`, la couverture JaCoCo est déjà configurée)
-4. **SCA** : OWASP Dependency-Check ou Trivy `fs` sur les dépendances Maven
-5. **Image** : `docker build`, puis scan Trivy de l'image (blocage si vulnérabilité CRITICAL)
-6. **Déploiement** : push vers un registre, puis `docker compose` sur un VPS ou un cloud
-7. **DAST** : OWASP ZAP baseline sur l'API déployée (Swagger fournit la définition OpenAPI)
+| # | Étape | Rôle |
+|---|---|---|
+| 1 | Checkout | récupération du code |
+| 2 | **Secret scan (Gitleaks)** | aucun secret dans le dépôt |
+| 3 | Version | version de l'artefact |
+| 4 | Build | compilation Maven |
+| 5 | Tests unitaires | JUnit |
+| 6 | Tests d'intégration | |
+| 7 | Couverture (JaCoCo) | rapport de couverture |
+| 8 | Analyse SonarQube | SAST + qualité |
+| 9 | **Quality Gate** | bloquant |
+| 10 | **Scan des dépendances (OWASP Dependency-Check)** | SCA |
+| 11 | Publication Nexus | artefact Maven |
+| 12 | Build image Docker | |
+| 13 | **Scan image (Trivy)** | bloquant sur les vulnérabilités critiques |
+| 14 | Publication Docker Hub | |
+| 15 | **Déploiement Kubernetes** | rolling update, smoke tests, retour arrière automatique |
+
+**Résultats :** vulnérabilités critiques et hautes réduites de **70 à 0** · **29 tests JUnit** · couverture JaCoCo **71 %** · **21 pull requests** relues sur un flux Git protégé · équipe de 3.
+
+Les détails d'exploitation sont dans [`docs/RUNBOOK.md`](docs/RUNBOOK.md) et la sécurité dans [`security/README.md`](security/README.md).
+
 ## 7. Ports de la VM de démonstration (dolce-devops)
 
 | Service | Port | Remarque |
